@@ -109,6 +109,11 @@ fn find_ncmdump() -> Option<PathBuf> {
         }
     }
     if let Ok(cwd) = env::current_dir() { directories.push(cwd); }
+    #[cfg(target_os = "macos")]
+    {
+        // Finder 启动的应用通常没有 shell 的 PATH，因此也检查常见的包管理器安装目录。
+        directories.extend(["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"].map(PathBuf::from));
+    }
     if let Some(path) = env::var_os("PATH") { directories.extend(env::split_paths(&path)); }
     directories.into_iter().map(|dir| dir.join(filename)).find(|candidate| candidate.is_file())
 }

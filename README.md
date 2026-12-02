@@ -9,9 +9,10 @@
 1. GUI 可执行文件所在目录；
 2. macOS 中 `.app` 所在目录，即把 `ncmdump` 放在 `.app` 旁边；
 3. 启动 GUI 时的当前工作目录；
-4. 系统 `PATH` 中的目录。
+4. macOS 常见安装目录：`/opt/homebrew/bin`、`/usr/local/bin`、`/opt/local/bin`；
+5. 应用进程 `PATH` 中的目录。
 
-找不到命令时，点击「开始转换」会在处理记录中显示错误。macOS 上还需确保 `ncmdump` 具有可执行权限，例如执行 `chmod +x /path/to/ncmdump`。
+从 Finder 启动的 macOS 应用可能不会继承终端的 `PATH`。如果 `ncmdump` 安装在其他目录，请把它放在 `.app` 旁边，或从已配置好 `PATH` 的终端启动 GUI。找不到命令时，点击「开始转换」会在处理记录中显示错误。macOS 上还需确保 `ncmdump` 具有可执行权限，例如执行 `chmod +x /path/to/ncmdump`。
 
 ## 使用方法
 
