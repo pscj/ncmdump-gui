@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NCM 批量转换</title>
+  </head>
+  <body>
+    <div id="app">
+      <section class="toolbar" aria-label="文件操作">
+        <button id="add-files" class="soft-button"><span class="blue-symbol">＋</span>添加文件…</button>
+        <button id="add-folder" class="soft-button"><span class="blue-symbol">▱</span>添加文件夹…</button>
+        <div class="spacer"></div>
+        <button id="remove-selected" class="plain-button" disabled>移除选中</button>
+        <button id="clear" class="plain-button">清空</button>
+      </section>
+      <section class="list-heading">
+        <label><input id="select-all" type="checkbox" aria-label="全选" /><span>待处理项目 <small>（支持多个文件、文件夹和全窗口拖放）</small></span></label>
+        <span id="item-count" class="count">0 项</span>
+      </section>
+      <main id="file-list" class="file-list" aria-label="待转换文件">
+        <div id="empty" class="empty-state"><div class="empty-icon">♫</div><strong>还没有 NCM 文件</strong><p>点击上方按钮添加文件或文件夹，也可以拖到窗口任意位置</p></div>
+      </main>
+      <section class="log-section">
+        <button id="log-toggle" class="log-toggle" aria-expanded="false"><span id="log-arrow">›</span>处理记录 <span id="log-count" class="log-count">0</span></button>
+        <span id="latest-log" class="latest-log">就绪，等待添加文件</span>
+        <div id="log-list" class="log-list" hidden></div>
+      </section>
+      <footer class="footer">
+        <div class="progress-block"><div class="progress-caption"><span><i id="state-dot"></i><span id="state-label">就绪</span></span><span id="progress-label">0%</span></div><div class="progress-track"><div id="progress-fill"></div></div></div>
+        <button id="convert" class="convert-button" disabled><span id="convert-icon">▶</span><span id="convert-label">开始转换</span></button>
+      </footer>
+      <div id="drop-overlay" class="drop-overlay" hidden><div>松开以添加 NCM 文件或文件夹</div></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

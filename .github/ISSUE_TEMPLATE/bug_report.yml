@@ -1,0 +1,56 @@
+name: 报告 Bug
+description: 报告 ncmdump-gui 的界面、文件扫描或转换流程问题
+title: "[Bug]: "
+labels: "bug"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。若问题只发生在命令行版 `ncmdump` 中，请到其项目仓库报告。
+  - type: dropdown
+    id: area
+    attributes:
+      label: 问题发生在哪一步？
+      options:
+        - 添加或扫描文件
+        - 开始、停止或查看转换进度
+        - 程序启动或界面显示
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 请说明预期结果和实际结果。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开程序
+        2. 添加文件或文件夹
+        3. 点击开始转换
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: 操作系统及版本
+      placeholder: 例如 Windows 11 或 macOS 15
+    validations:
+      required: true
+  - type: input
+    id: gui-version
+    attributes:
+      label: ncmdump-gui 版本
+      placeholder: 例如 0.1.0 或 commit ID
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 处理记录和截图
+      description: 转换问题请附上相关处理记录、ncmdump 版本及截图。请勿上传含个人信息的文件。

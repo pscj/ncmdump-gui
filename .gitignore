@@ -1,0 +1,10 @@
+*.exe
+ncmdump
+
+.vscode
+.idea
+node_modules/
+dist-web/
+src-tauri/target/
+src-tauri/gen/
+.DS_Store
