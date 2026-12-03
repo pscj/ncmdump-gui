@@ -17,8 +17,8 @@
 ## 使用方法
 
 1. 点击「添加文件…」选择一个或多个 `.ncm` 文件，或点击「添加文件夹…」递归查找文件；也可以将文件或文件夹拖入窗口。重复添加的同一路径会去重。
-2. 在列表中检查文件，按需全选、移除选中项或清空列表。
-3. 点击「开始转换」。程序根据系统报告的可用 CPU 并行度确定同时运行的 `ncmdump` 进程数（不超过待转换文件数），并显示每个文件的状态、总体进度和处理记录。
+2. 在列表中检查文件。勾选只用于「移除选中」，也可以清空列表。
+3. 点击「开始转换」，程序会处理列表中所有状态为「未处理」的文件，无需勾选；已完成、失败或已停止的文件不会再次处理。程序根据系统报告的可用 CPU 并行度确定同时运行的 `ncmdump` 进程数（不超过本次待处理文件数），并显示本次任务的逐文件状态、总体进度和处理记录。
 4. 转换期间点击「停止转换」，尚未开始的文件将不再处理；已经启动的转换会继续完成。
 
 GUI 仅向 `ncmdump` 传入源文件路径，不指定输出目录；输出文件的位置和格式由所使用的 `ncmdump` 决定。GUI 不删除源文件。当前扫描只识别小写扩展名 `.ncm`。
@@ -39,12 +39,13 @@ npm run tauri dev
 ```sh
 npm run build
 cargo test --manifest-path src-tauri/Cargo.toml
-npm run tauri build
+npm run build:dmg # macOS：生成 .app 和 DMG
+npm run tauri build # Windows：生成便携 EXE
 ```
 
-前端构建结果位于 `dist-web/`。macOS 的 `.app` 与 DMG 位于 `src-tauri/target/release/bundle/`；Windows 只生成 `src-tauri/target/release/ncmdump-gui.exe`。这些构建目录和 `node_modules/` 都可重新生成，已加入 `.gitignore`。构建及测试无需安装 `ncmdump`；实际转换时才需要它。
+前端构建结果位于 `dist-web/`。macOS 的应用为 `src-tauri/target/release/bundle/macos/ncmdump-gui.app`，安装包为 `src-tauri/target/release/bundle/dmg/ncmdump-gui_<版本>_<架构>.dmg`；文件名为英文，系统显示的应用名称为「NCM 批量转换」。`build:dmg` 先构建 `.app`，再直接生成并校验 DMG，避免打包过程中挂载和卸载临时镜像。Windows 只生成 `src-tauri/target/release/ncmdump-gui.exe`。这些构建目录和 `node_modules/` 都可重新生成，已加入 `.gitignore`。构建及测试无需安装 `ncmdump`；实际转换时才需要它。
 
-GitHub Actions 在 macOS 和 Windows 上运行前端构建、Rust 测试和桌面打包，工作流见 [`.github/workflows/autobuild.yml`](.github/workflows/autobuild.yml)。
+GitHub Actions 在 macOS 和 Windows 上运行前端构建、Rust 测试和桌面打包，工作流见 [`.github/workflows/autobuild.yml`](.github/workflows/autobuild.yml)。推送到 `main` 或 `dev`、提交 Pull Request 时会自动运行，也可以在 Actions 页手动运行 `GUI`。运行完成后，从该次运行的 Artifacts 下载 `ncmdump-gui-macos`（DMG，内含 `.app`）或 `ncmdump-gui-windows-portable`（EXE）。将已提交的版本标签（如 `v0.1.0`）推送到 GitHub 后，工作流会在两个平台都构建成功时创建同名 Release，并附上 DMG 和 EXE。
 
 ### Windows 便携 EXE
 

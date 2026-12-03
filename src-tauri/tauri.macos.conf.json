@@ -1,6 +1,13 @@
 {
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"]
+    "targets": ["app", "dmg"],
+    "macOS": {
+      "infoPlist": "macos-info.plist",
+      "files": {
+        "Resources/en.lproj/InfoPlist.strings": "./localizations/en.lproj/InfoPlist.strings",
+        "Resources/zh-Hans.lproj/InfoPlist.strings": "./localizations/zh-Hans.lproj/InfoPlist.strings"
+      }
+    }
   }
 }

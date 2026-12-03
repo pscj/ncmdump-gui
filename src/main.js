@@ -7,6 +7,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 const $ = (id) => document.getElementById(id);
 const items = new Map();
 const logs = [];
+let conversionPaths = [];
 let running = false;
 let stopping = false;
 let busy = false;
@@ -32,12 +33,13 @@ function formatSize(bytes) {
 
 function updateControls() {
   const selected = [...items.values()].filter((item) => item.selected).length;
-  $('item-count').textContent = `${items.size} 项`;
+  const pending = [...items.values()].filter((item) => item.status === 'pending').length;
+  $('item-count').textContent = `未处理 ${pending}/${items.size} 项`;
   $('remove-selected').disabled = running || busy || selected === 0;
   $('clear').disabled = running || busy || items.size === 0;
   $('add-files').disabled = running || busy;
   $('add-folder').disabled = running || busy;
-  $('convert').disabled = busy || (!running && items.size === 0) || stopping;
+  $('convert').disabled = busy || (!running && pending === 0) || stopping;
   $('convert').classList.toggle('stop', running);
   $('convert-label').textContent = running ? (stopping ? '正在停止…' : '停止转换') : '开始转换';
   $('convert-icon').textContent = running ? '■' : '▶';
@@ -51,7 +53,7 @@ function updateControls() {
 }
 
 function updateProgress() {
-  const values = [...items.values()];
+  const values = conversionPaths.map((path) => items.get(path)).filter(Boolean);
   const completed = values.filter((item) => ['done', 'failed', 'cancelled'].includes(item.status)).length;
   const percent = values.length ? Math.round(completed / values.length * 100) : 0;
   $('progress-label').textContent = `${percent}%`;
@@ -90,7 +92,7 @@ function renderList() {
     size.textContent = formatSize(item.size);
     const status = document.createElement('span');
     status.className = `status ${item.status}`;
-    status.textContent = ({ pending: '待转换', running: '转换中', done: '已完成', failed: '失败', cancelled: '已停止' })[item.status];
+    status.textContent = ({ pending: '未处理', running: '转换中', done: '已完成', failed: '失败', cancelled: '已停止' })[item.status];
     row.append(check, icon, main, size, status);
     fragment.append(row);
   }
@@ -112,6 +114,7 @@ async function addPaths(paths) {
         added++;
       }
     }
+    if (added) conversionPaths = [];
     renderList();
     writeLog(`已添加 ${added} 个 NCM 文件`);
     for (const warning of result.warnings) writeLog(warning);
@@ -148,18 +151,18 @@ async function toggleConversion() {
     } catch (error) { writeLog(`停止失败：${error}`); }
     return;
   }
-  if (!items.size) return;
-  for (const item of items.values()) item.status = 'pending';
-  renderList();
+  const paths = [...items].filter(([, item]) => item.status === 'pending').map(([path]) => path);
+  if (!paths.length) return;
+  conversionPaths = paths;
   running = true;
   stopping = false;
-  updateControls();
+  renderList();
   try {
-    await invoke('start_conversion', { paths: [...items.keys()] });
+    await invoke('start_conversion', { paths });
   } catch (error) {
     running = false;
     writeLog(`无法开始转换：${error}`);
-    updateControls();
+    renderList();
   }
 }
 
@@ -169,7 +172,10 @@ function handleConversion(event) {
     running = false;
     stopping = false;
     if (data.cancelled) {
-      for (const item of items.values()) if (item.status === 'pending') item.status = 'cancelled';
+      for (const path of conversionPaths) {
+        const item = items.get(path);
+        if (item?.status === 'pending') item.status = 'cancelled';
+      }
     }
     writeLog(data.message);
     renderList();
@@ -182,10 +188,11 @@ function handleConversion(event) {
     if (row) {
       const status = row.querySelector('.status');
       status.className = `status ${data.kind}`;
-      status.textContent = ({ pending: '待转换', running: '转换中', done: '已完成', failed: '失败', cancelled: '已停止' })[data.kind];
+      status.textContent = ({ pending: '未处理', running: '转换中', done: '已完成', failed: '失败', cancelled: '已停止' })[data.kind];
     }
   }
   if (data.message) writeLog(data.message);
+  updateControls();
   updateProgress();
 }
 

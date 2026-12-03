@@ -3,7 +3,12 @@ name: GUI
 on:
   push:
     branches: [main, dev]
+    tags: ['v*']
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -25,14 +30,40 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: cargo test --manifest-path src-tauri/Cargo.toml
-      - run: npm run tauri build
+      - if: runner.os == 'macOS'
+        run: npm run build:dmg
+      - if: runner.os == 'Windows'
+        run: npm run tauri build -- --no-bundle
       - if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4
         with:
           name: ncmdump-gui-macos
-          path: src-tauri/target/release/bundle/
+          path: src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
       - if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: ncmdump-gui-windows-portable
           path: src-tauri/target/release/ncmdump-gui.exe
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ncmdump-gui-macos
+          path: artifacts/macos
+      - uses: actions/download-artifact@v4
+        with:
+          name: ncmdump-gui-windows-portable
+          path: artifacts/windows
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" artifacts/macos/*.dmg artifacts/windows/*.exe --verify-tag --generate-notes
