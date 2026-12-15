@@ -39,6 +39,8 @@ function updateControls() {
   $('clear').disabled = running || busy || items.size === 0;
   $('add-files').disabled = running || busy;
   $('add-folder').disabled = running || busy;
+  $('delete-ncm').disabled = running || busy;
+  $('delete-lrc').disabled = running || busy;
   $('convert').disabled = busy || (!running && pending === 0) || stopping;
   $('convert').classList.toggle('stop', running);
   $('convert-label').textContent = running ? (stopping ? '正在停止…' : '停止转换') : '开始转换';
@@ -158,7 +160,11 @@ async function toggleConversion() {
   stopping = false;
   renderList();
   try {
-    await invoke('start_conversion', { paths });
+    await invoke('start_conversion', {
+      paths,
+      deleteNcm: $('delete-ncm').checked,
+      deleteLrc: $('delete-lrc').checked,
+    });
   } catch (error) {
     running = false;
     writeLog(`无法开始转换：${error}`);

@@ -4,12 +4,13 @@ use serde::Serialize;
 use std::collections::{HashSet, VecDeque};
 use std::env;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 
 #[derive(Serialize)]
 struct FileEntry {
@@ -124,8 +125,27 @@ fn emit(app: &tauri::AppHandle, kind: &str, path: &Path, message: String) {
     });
 }
 
+fn cleanup_converted(path: &Path, delete_ncm: bool, delete_lrc: bool) -> Vec<String> {
+    let mut warnings = Vec::new();
+    if delete_lrc {
+        let lrc = path.with_extension("lrc");
+        match fs::remove_file(&lrc) {
+            Ok(()) => {}
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => warnings.push(format!("删除 LRC 失败：{}（{}）", lrc.display(), error)),
+        }
+    }
+    if delete_ncm {
+        match fs::remove_file(path) {
+            Ok(()) => {}
+            Err(error) => warnings.push(format!("删除 NCM 失败：{}（{}）", path.display(), error)),
+        }
+    }
+    warnings
+}
+
 #[tauri::command]
-fn start_conversion(app: tauri::AppHandle, state: tauri::State<'_, Arc<Mutex<RunState>>>, paths: Vec<String>) -> Result<(), String> {
+fn start_conversion(app: tauri::AppHandle, state: tauri::State<'_, Arc<Mutex<RunState>>>, paths: Vec<String>, delete_ncm: bool, delete_lrc: bool) -> Result<(), String> {
     if paths.is_empty() { return Err("请先添加 NCM 文件".into()); }
     let executable = find_ncmdump().ok_or("找不到 ncmdump。请将它放在应用旁、当前文件夹，或加入 PATH。")?;
     let mut run = state.lock().map_err(|_| "任务状态不可用")?;
@@ -163,7 +183,10 @@ fn start_conversion(app: tauri::AppHandle, state: tauri::State<'_, Arc<Mutex<Run
                 match result {
                     Ok(output) if output.status.success()
                         && String::from_utf8_lossy(&output.stdout).contains("[Done]") => {
-                        emit(&app, "done", &path, format!("转换完成：{}", path.display()));
+                        let warnings = cleanup_converted(&path, delete_ncm, delete_lrc);
+                        let mut message = format!("转换完成：{}", path.display());
+                        if !warnings.is_empty() { message.push_str(&format!("；{}", warnings.join("；"))); }
+                        emit(&app, "done", &path, message);
                     }
                     Ok(output) => {
                         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -199,6 +222,13 @@ fn stop_conversion(state: tauri::State<'_, Arc<Mutex<RunState>>>) -> Result<(), 
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .manage(Arc::new(Mutex::new(RunState::default())))
         .invoke_handler(tauri::generate_handler![scan_paths, start_conversion, stop_conversion])
@@ -221,6 +251,26 @@ mod tests {
         let result = scan_inputs(&[root.to_string_lossy().into_owned(), root.join("a.ncm").to_string_lossy().into_owned()]);
         assert_eq!(result.files.len(), 2);
         assert!(result.warnings.is_empty());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cleanup_only_removes_selected_files() {
+        let root = env::temp_dir().join(format!("ncm-gui-cleanup-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let ncm = root.join("song.ncm");
+        let lrc = root.join("song.lrc");
+        let other = root.join("other.lrc");
+        fs::write(&ncm, b"ncm").unwrap();
+        fs::write(&lrc, b"lrc").unwrap();
+        fs::write(&other, b"other").unwrap();
+        assert!(cleanup_converted(&ncm, false, true).is_empty());
+        assert!(ncm.exists());
+        assert!(!lrc.exists());
+        assert!(other.exists());
+        assert!(cleanup_converted(&ncm, true, false).is_empty());
+        assert!(!ncm.exists());
+        assert!(other.exists());
         fs::remove_dir_all(root).unwrap();
     }
 }

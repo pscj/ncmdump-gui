@@ -26,6 +26,11 @@
         <span id="latest-log" class="latest-log">就绪，等待添加文件</span>
         <div id="log-list" class="log-list" hidden></div>
       </section>
+      <section class="conversion-options" aria-label="转换后清理">
+        <span>转换成功后</span>
+        <label><input id="delete-ncm" type="checkbox" checked />删除 NCM</label>
+        <label><input id="delete-lrc" type="checkbox" checked />删除 LRC</label>
+      </section>
       <footer class="footer">
         <div class="progress-block"><div class="progress-caption"><span><i id="state-dot"></i><span id="state-label">就绪</span></span><span id="progress-label">0%</span></div><div class="progress-track"><div id="progress-fill"></div></div></div>
         <button id="convert" class="convert-button" disabled><span id="convert-icon">▶</span><span id="convert-label">开始转换</span></button>
