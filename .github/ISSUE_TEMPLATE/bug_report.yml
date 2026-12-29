@@ -46,7 +46,7 @@ body:
     id: gui-version
     attributes:
       label: ncmdump-gui 版本
-      placeholder: 例如 0.1.0 或 commit ID
+      placeholder: 例如 0.2.5 或 commit ID
     validations:
       required: true
   - type: textarea

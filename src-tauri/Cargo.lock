@@ -2050,9 +2050,10 @@ dependencies = [
 
 [[package]]
 name = "ncmdump-gui"
-version = "0.2.0"
+version = "0.2.5"
 dependencies = [
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

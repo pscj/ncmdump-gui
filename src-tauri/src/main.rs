@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod flac_lyrics;
+
 use serde::Serialize;
 use std::collections::{HashSet, VecDeque};
 use std::env;
@@ -144,8 +146,31 @@ fn cleanup_converted(path: &Path, delete_ncm: bool, delete_lrc: bool) -> Vec<Str
     warnings
 }
 
+enum LyricsOutcome {
+    Missing,
+    Embedded,
+    NonFlac,
+}
+
+fn embed_lyrics(path: &Path) -> Result<LyricsOutcome, String> {
+    let lrc = path.with_extension("lrc");
+    let lyrics = match fs::read_to_string(&lrc) {
+        Ok(lyrics) => lyrics,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(LyricsOutcome::Missing),
+        Err(error) => return Err(format!("读取 {} 失败：{error}", lrc.display())),
+    };
+    let flac = path.with_extension("flac");
+    if !flac.is_file() {
+        if path.with_extension("mp3").is_file() { return Ok(LyricsOutcome::NonFlac); }
+        return Err(format!("找不到转换后的 FLAC：{}", flac.display()));
+    }
+    flac_lyrics::write_lyrics(&flac, &lyrics)
+        .map_err(|error| format!("写入 {} 失败：{error}", flac.display()))?;
+    Ok(LyricsOutcome::Embedded)
+}
+
 #[tauri::command]
-fn start_conversion(app: tauri::AppHandle, state: tauri::State<'_, Arc<Mutex<RunState>>>, paths: Vec<String>, delete_ncm: bool, delete_lrc: bool) -> Result<(), String> {
+fn start_conversion(app: tauri::AppHandle, state: tauri::State<'_, Arc<Mutex<RunState>>>, paths: Vec<String>, write_lyrics: bool, delete_ncm: bool, delete_lrc: bool) -> Result<(), String> {
     if paths.is_empty() { return Err("请先添加 NCM 文件".into()); }
     let executable = find_ncmdump().ok_or("找不到 ncmdump。请将它放在应用旁、当前文件夹，或加入 PATH。")?;
     let mut run = state.lock().map_err(|_| "任务状态不可用")?;
@@ -183,8 +208,25 @@ fn start_conversion(app: tauri::AppHandle, state: tauri::State<'_, Arc<Mutex<Run
                 match result {
                     Ok(output) if output.status.success()
                         && String::from_utf8_lossy(&output.stdout).contains("[Done]") => {
-                        let warnings = cleanup_converted(&path, delete_ncm, delete_lrc);
+                        let lyrics_outcome = if write_lyrics {
+                            match embed_lyrics(&path) {
+                                Ok(outcome) => outcome,
+                                Err(error) => {
+                                    emit(&app, "failed", &path, format!("转换成功，但写入歌词失败：{}（{}）；已保留 NCM 和 LRC", path.display(), error));
+                                    continue;
+                                }
+                            }
+                        } else { LyricsOutcome::Missing };
+                        let keep_lrc = write_lyrics && matches!(lyrics_outcome, LyricsOutcome::NonFlac);
+                        let warnings = cleanup_converted(&path, delete_ncm, delete_lrc && !keep_lrc);
                         let mut message = format!("转换完成：{}", path.display());
+                        if write_lyrics {
+                            match lyrics_outcome {
+                                LyricsOutcome::Embedded => message.push_str("；已写入歌词"),
+                                LyricsOutcome::Missing => message.push_str("；未找到同名 LRC"),
+                                LyricsOutcome::NonFlac => message.push_str("；输出为 MP3，未写入歌词，已保留 LRC"),
+                            }
+                        }
                         if !warnings.is_empty() { message.push_str(&format!("；{}", warnings.join("；"))); }
                         emit(&app, "done", &path, message);
                     }
@@ -271,6 +313,45 @@ mod tests {
         assert!(cleanup_converted(&ncm, true, false).is_empty());
         assert!(!ncm.exists());
         assert!(other.exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn embeds_lyrics_before_source_cleanup() {
+        let root = env::temp_dir().join(format!("ncm-gui-embed-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let ncm = root.join("song.ncm");
+        let lrc = root.join("song.lrc");
+        let flac = root.join("song.flac");
+        fs::write(&ncm, b"source").unwrap();
+        fs::write(&lrc, b"{\"t\":1000,\"c\":[{\"tx\":\"test\"}]}\n").unwrap();
+        let mut flac_data = b"fLaC".to_vec();
+        flac_data.extend_from_slice(&[0x80, 0, 0, 34]);
+        flac_data.extend_from_slice(&[0; 34]);
+        flac_data.extend_from_slice(b"audio");
+        fs::write(&flac, flac_data).unwrap();
+
+        assert!(matches!(embed_lyrics(&ncm).unwrap(), LyricsOutcome::Embedded));
+        assert!(fs::read(&flac).unwrap().windows(b"LYRICS=[00:01.00]test".len()).any(|part| part == b"LYRICS=[00:01.00]test"));
+        assert!(cleanup_converted(&ncm, true, true).is_empty());
+        assert!(!ncm.exists());
+        assert!(!lrc.exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn malformed_lyrics_leave_sources_available() {
+        let root = env::temp_dir().join(format!("ncm-gui-embed-error-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let ncm = root.join("song.ncm");
+        let lrc = root.join("song.lrc");
+        let flac = root.join("song.flac");
+        fs::write(&ncm, b"source").unwrap();
+        fs::write(&lrc, b"{\"t\":1000,\"c\":[").unwrap();
+        fs::write(&flac, b"fLaC\x80\0\0\x22").unwrap();
+        assert!(embed_lyrics(&ncm).is_err());
+        assert!(ncm.exists());
+        assert!(lrc.exists());
         fs::remove_dir_all(root).unwrap();
     }
 }

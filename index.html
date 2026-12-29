@@ -10,9 +10,13 @@
       <section class="toolbar" aria-label="文件操作">
         <button id="add-files" class="soft-button"><span class="blue-symbol">＋</span>添加文件…</button>
         <button id="add-folder" class="soft-button"><span class="blue-symbol">▱</span>添加文件夹…</button>
-        <div class="spacer"></div>
         <button id="remove-selected" class="plain-button" disabled>移除选中</button>
         <button id="clear" class="plain-button">清空</button>
+        <div class="spacer"></div>
+        <label class="lyrics-option" title="读取与 NCM 同名的 .lrc 文件并写入 FLAC">
+          <span>写入歌词</span>
+          <span class="lyrics-switch"><input id="write-lyrics" type="checkbox" role="switch" checked /><span class="switch-track" aria-hidden="true"></span></span>
+        </label>
       </section>
       <section class="list-heading">
         <label><input id="select-all" type="checkbox" aria-label="全选" /><span>待处理项目 <small>（勾选仅用于移除；支持文件、文件夹和拖放）</small></span></label>

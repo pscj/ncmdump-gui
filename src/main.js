@@ -39,6 +39,7 @@ function updateControls() {
   $('clear').disabled = running || busy || items.size === 0;
   $('add-files').disabled = running || busy;
   $('add-folder').disabled = running || busy;
+  $('write-lyrics').disabled = running || busy;
   $('delete-ncm').disabled = running || busy;
   $('delete-lrc').disabled = running || busy;
   $('convert').disabled = busy || (!running && pending === 0) || stopping;
@@ -162,6 +163,7 @@ async function toggleConversion() {
   try {
     await invoke('start_conversion', {
       paths,
+      writeLyrics: $('write-lyrics').checked,
       deleteNcm: $('delete-ncm').checked,
       deleteLrc: $('delete-lrc').checked,
     });
